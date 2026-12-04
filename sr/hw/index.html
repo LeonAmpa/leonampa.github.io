@@ -60,7 +60,9 @@
 <div id="timestamp"></div>
 
 <script>
-  const RAW_BASE = "https://raw.githubusercontent.com/leonampa/leonampa.github.io/hw";
+  const REPO = "leonampa/leonampa.github.io";
+  const BRANCH = "hw";
+  const RAW = `https://raw.githubusercontent.com/${REPO}`;
   const img = document.getElementById('img');
   const msg = document.getElementById('msg');
   const timestampEl = document.getElementById('timestamp');
@@ -83,8 +85,26 @@
     }
   }
 
+  // raw.githubusercontent.com caches each URL for ~5 minutes and ignores the
+  // query string, so "?t=" cache-busting doesn't work. Files addressed by commit
+  // SHA are never stale, so resolve the branch's latest commit first.
+  async function latestRef() {
+    try {
+      const res = await fetch(`https://api.github.com/repos/${REPO}/commits/${BRANCH}`, {
+        headers: { Accept: 'application/vnd.github.sha' },
+        cache: 'no-store'
+      });
+      if (res.ok) {
+        const sha = (await res.text()).trim();
+        if (/^[0-9a-f]{40}$/.test(sha)) return sha;
+      }
+    } catch (e) {}
+    return BRANCH; // fallback (e.g. API rate limit): may be up to 5 min stale
+  }
+
   async function load() {
     const t = Date.now();
+    const RAW_BASE = `${RAW}/${await latestRef()}`;
     try {
       const metaRes = await fetch(`${RAW_BASE}/data/meta.json?t=${t}`, { cache: 'no-store' });
       if (metaRes.ok) {
